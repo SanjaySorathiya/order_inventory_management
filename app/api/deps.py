@@ -1,5 +1,6 @@
 """Minimal dependencies for the temporary T03 inventory API."""
 
+import httpx
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
@@ -8,6 +9,10 @@ from app.services.inventory import InventoryStore
 
 def get_inventory_store(request: Request) -> InventoryStore:
     return request.app.state.inventory_store
+
+
+def get_upstream_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.upstream_client
 
 
 def reject_repeated_query_parameters(request: Request) -> None:

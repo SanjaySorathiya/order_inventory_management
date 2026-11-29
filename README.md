@@ -49,6 +49,7 @@ uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 | --- | --- |
 | [/health](http://127.0.0.1:8000/health) | Public liveness; status: ok. |
 | [/api/v1/inventory](http://127.0.0.1:8000/api/v1/inventory) | Catalog; use POST in /docs to create the first item. |
+| [/api/v1/upstream](http://127.0.0.1:8000/api/v1/upstream) | Non-blocking outbound HTTP demonstration. |
 | [/docs](http://127.0.0.1:8000/docs) | Swagger UI and interactive CRUD. |
 | [/redoc](http://127.0.0.1:8000/redoc) | Alternative API reference. |
 | [/openapi.json](http://127.0.0.1:8000/openapi.json) | Generated OpenAPI contract. |
@@ -106,5 +107,6 @@ the 169 passing tests and existing Starlette/HTTPX deprecation warning.
 | [T03 routes and CRUD](docs/T03_D3.md) | Current behavior, parameter validation, and examples. |
 | [T04 inputs and HTTP](docs/T04_D4.md) | Headers, cookies, forms/uploads, cleanup, and HTTP contracts. |
 | [T08 concurrency](docs/T08_D8.md) | Async/sync execution paths and a repeatable concurrency probe. |
+| [T10 non-blocking I/O](docs/T10_D10.md) | Reusable AsyncClient, upstream failures, and I/O audit. |
 | [Interview revision](docs/FASTAPI_QANDA.md) | Quick questions and answers. |
 | [Exercises](exercises/README.md) | Isolated experiments and commands. |
