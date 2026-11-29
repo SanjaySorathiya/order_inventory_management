@@ -23,6 +23,7 @@ EXPECTED_RESPONSES = {
     ("/api/v1/orders/{order_id}", "get"): {"501"},
     ("/api/v1/orders/{order_id}/status", "patch"): {"501"},
     ("/api/v1/orders/{order_id}/events", "get"): {"501"},
+    ("/api/v1/upstream", "get"): {"200", "502", "504"},
 }
 
 

@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     app_name: str = Field(default="Order & Inventory Management API", min_length=1)
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
+    upstream_url: str = Field(
+        default="https://httpbin.org/delay/1",
+        min_length=1,
+    )
+    upstream_timeout_seconds: float = Field(default=2.0, gt=0)
+    upstream_max_connections: int = Field(default=20, gt=0)
+    upstream_max_keepalive_connections: int = Field(default=10, ge=0)
 
 
 @lru_cache

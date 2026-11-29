@@ -1,5 +1,8 @@
 """ASGI entry point, versioned routers, and the public liveness endpoint."""
 
+from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
@@ -14,6 +17,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = get_settings()
 
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        timeout = httpx.Timeout(settings.upstream_timeout_seconds)
+        limits = httpx.Limits(
+            max_connections=settings.upstream_max_connections,
+            max_keepalive_connections=settings.upstream_max_keepalive_connections,
+        )
+        async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
+            application.state.upstream_client = client
+            yield
+
     application = FastAPI(
         title=settings.app_name,
         version="0.1.0",
@@ -23,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Inventory writes are unauthenticated in development/test and disabled "
             "in production until T15-T16. Auth and order routes return 501."
         ),
+        lifespan=lifespan,
     )
     application.add_exception_handler(RequestValidationError, validation_error_response)
     application.state.settings = settings

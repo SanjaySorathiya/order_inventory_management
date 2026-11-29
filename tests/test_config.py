@@ -8,7 +8,15 @@ from app.core.config import Settings, get_settings
 
 @pytest.fixture(autouse=True)
 def isolate_settings(monkeypatch):
-    for variable in ("OIM_APP_NAME", "OIM_ENVIRONMENT", "OIM_DEBUG"):
+    for variable in (
+        "OIM_APP_NAME",
+        "OIM_ENVIRONMENT",
+        "OIM_DEBUG",
+        "OIM_UPSTREAM_URL",
+        "OIM_UPSTREAM_TIMEOUT_SECONDS",
+        "OIM_UPSTREAM_MAX_CONNECTIONS",
+        "OIM_UPSTREAM_MAX_KEEPALIVE_CONNECTIONS",
+    ):
         monkeypatch.delenv(variable, raising=False)
     get_settings.cache_clear()
     yield

@@ -131,13 +131,16 @@ lint and format checks pass. Continue with T09.
 
 ### T10 - Day 10: Apply non-blocking I/O patterns
 
-- [ ] Use `httpx.AsyncClient` for outbound HTTP calls and configure explicit timeouts and connection limits.
-- [ ] Compare per-call client creation with a reusable client; prepare to move client ownership into application lifespan.
-- [ ] Handle upstream timeouts and failures through the API error contract.
-- [ ] Audit async paths for blocking database, HTTP, file, and sleep calls.
-- [ ] Keep slow external I/O outside database transactions where possible and document the reason.
+- [x] Use `httpx.AsyncClient` for outbound HTTP calls and configure explicit timeouts and connection limits.
+- [x] Compare per-call client creation with a reusable client; prepare to move client ownership into application lifespan.
+- [x] Handle upstream timeouts and failures through the API error contract.
+- [x] Audit async paths for blocking database, HTTP, file, and sleep calls.
+- [x] Keep slow external I/O outside database transactions where possible and document the reason.
 
 **Deliverable:** Non-blocking outbound I/O with explicit failure behavior.
+
+**T10 complete:** The application-owned async client and `/api/v1/upstream`
+route are in [T10_D10.md](T10_D10.md), with 502/504 upstream failure behavior.
 
 ### T11 - Day 11: Build dependency graphs and understand caching
 
