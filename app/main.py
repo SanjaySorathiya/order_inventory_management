@@ -3,9 +3,10 @@
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from app.api.deps import get_application_settings
 from app.api.errors import validation_error_response
 from app.api.v1 import router
 from app.core.config import Settings, get_settings
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=settings.app_name,
         version="0.1.0",
         debug=settings.debug,
+        dependencies=[Depends(get_application_settings)],
         description=(
             "T03 learning API: inventory uses process-local memory. "
             "Inventory writes are unauthenticated in development/test and disabled "

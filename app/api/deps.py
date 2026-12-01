@@ -1,10 +1,60 @@
-"""Minimal dependencies for the temporary T03 inventory API."""
+"""Reusable dependencies for request settings, data, and caching examples."""
+
+from dataclasses import dataclass
+from typing import Annotated
 
 import httpx
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 
+from app.core.config import Settings
 from app.services.inventory import InventoryStore
+
+
+@dataclass(frozen=True)
+class Pagination:
+    limit: int
+    offset: int
+
+
+def get_application_settings(request: Request) -> Settings:
+    """Application configuration shared by the complete request."""
+    return request.app.state.settings
+
+
+SettingsDependency = Annotated[Settings, Depends(get_application_settings)]
+
+
+def get_pagination(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Pagination:
+    return Pagination(limit=limit, offset=offset)
+
+
+def get_dependency_leaf(request: Request) -> str:
+    request.state.dependency_leaf_evaluations = (
+        getattr(request.state, "dependency_leaf_evaluations", 0) + 1
+    )
+    return "leaf"
+
+
+def get_cached_dependency(
+    leaf: Annotated[str, Depends(get_dependency_leaf)],
+) -> str:
+    return f"cached:{leaf}"
+
+
+def get_fresh_dependency(
+    leaf: Annotated[
+        str,
+        Depends(get_dependency_leaf, use_cache=False),
+    ],
+) -> str:
+    return f"fresh:{leaf}"
+
+
+PaginationDependency = Annotated[Pagination, Depends(get_pagination)]
 
 
 def get_inventory_store(request: Request) -> InventoryStore:

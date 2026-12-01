@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 
 from app.api.deps import (
+    PaginationDependency,
     get_inventory_store,
     reject_repeated_query_parameters,
     require_learning_environment,
@@ -85,9 +86,13 @@ DUPLICATE_SKU = {
     dependencies=[Depends(reject_repeated_query_parameters)],
 )
 def list_inventory(
-    query: Annotated[InventoryQuery, Query()], store: Store
+    query: Annotated[InventoryQuery, Query()],
+    store: Store,
+    pagination: PaginationDependency,
 ) -> InventoryPage:
     """Filter first, sort next, then paginate; inactive access awaits admin auth."""
+    query.limit = pagination.limit
+    query.offset = pagination.offset
     if query.include_inactive == "true":
         raise HTTPException(
             status_code=403,
