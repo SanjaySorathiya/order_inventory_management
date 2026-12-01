@@ -144,13 +144,18 @@ route are in [T10_D10.md](T10_D10.md), with 502/504 upstream failure behavior.
 
 ### T11 - Day 11: Build dependency graphs and understand caching
 
-- [ ] Introduce shared configuration, pagination, and external-client dependencies using `Depends()` and `typing.Annotated`.
-- [ ] Compose sub-dependencies and compare endpoint-level, router-level, and application-level dependencies.
-- [ ] Demonstrate per-request dependency reuse by counting evaluations across a dependency graph.
-- [ ] Reproduce diagnostic scenario 5 and demonstrate `Depends(..., use_cache=False)` when a fresh evaluation is required.
-- [ ] Add a test using `app.dependency_overrides` and ensure overrides are cleared afterward.
+- [x] Introduce shared configuration, pagination, and external-client dependencies using `Depends()` and `typing.Annotated`.
+- [x] Compose sub-dependencies and compare endpoint-level, router-level, and application-level dependencies.
+- [x] Demonstrate per-request dependency reuse by counting evaluations across a dependency graph.
+- [x] Reproduce diagnostic scenario 5 and demonstrate `Depends(..., use_cache=False)` when a fresh evaluation is required.
+- [x] Add a test using `app.dependency_overrides` and ensure overrides are cleared afterward.
 
 **Deliverable:** Reusable dependency chains with tested caching and override behavior.
+
+**T11 complete:** Shared settings, pagination, external-client, and cache
+demonstration dependencies are in [app/api/deps.py](../app/api/deps.py).
+The caching endpoint and scope examples are documented in
+[T11_D11.md](T11_D11.md).
 
 ### T12 - Day 12: Manage application and request resource lifecycles
 
