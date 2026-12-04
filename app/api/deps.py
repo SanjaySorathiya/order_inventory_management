@@ -1,5 +1,6 @@
 """Reusable dependencies for request settings, data, and caching examples."""
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -15,6 +16,13 @@ from app.services.inventory import InventoryStore
 class Pagination:
     limit: int
     offset: int
+
+
+@dataclass(frozen=True)
+class RequestResource:
+    """Placeholder request-owned resource demonstrating T13 database setup."""
+
+    name: str
 
 
 def get_application_settings(request: Request) -> Settings:
@@ -63,6 +71,17 @@ def get_inventory_store(request: Request) -> InventoryStore:
 
 def get_upstream_client(request: Request) -> httpx.AsyncClient:
     return request.app.state.upstream_client
+
+
+async def get_request_resource(request: Request) -> AsyncIterator[RequestResource]:
+    """Yield a request-owned resource and always record its cleanup."""
+    events = request.app.state.lifecycle_events
+    resource = RequestResource(name="request-resource")
+    events.append({"resource": resource.name, "phase": "opened"})
+    try:
+        yield resource
+    finally:
+        events.append({"resource": resource.name, "phase": "closed"})
 
 
 def reject_repeated_query_parameters(request: Request) -> None:

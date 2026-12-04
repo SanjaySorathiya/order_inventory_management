@@ -27,7 +27,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
             application.state.upstream_client = client
-            yield
+            try:
+                yield
+            finally:
+                application.state.upstream_client = None
 
     application = FastAPI(
         title=settings.app_name,
@@ -44,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.add_exception_handler(RequestValidationError, validation_error_response)
     application.state.settings = settings
     application.state.inventory_store = InventoryStore()
+    application.state.lifecycle_events = []
     application.include_router(router)
 
     @application.get(
