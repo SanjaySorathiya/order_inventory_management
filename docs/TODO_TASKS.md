@@ -159,13 +159,19 @@ The caching endpoint and scope examples are documented in
 
 ### T12 - Day 12: Manage application and request resource lifecycles
 
-- [ ] Implement an async-context-manager `lifespan` to create the shared HTTP client and close it on shutdown.
-- [ ] Expose shared resources through application state/dependencies rather than creating them inside every route.
-- [ ] Build a `yield` dependency with cleanup in `finally`; test both successful and failing handlers.
-- [ ] Explain the difference between process-wide resource ownership and request-scoped resource ownership.
-- [ ] Ensure synchronous and asynchronous test fixtures execute startup and shutdown; explicitly manage lifespan around async HTTPX transport tests.
+- [x] Implement an async-context-manager `lifespan` to create the shared HTTP client and close it on shutdown.
+- [x] Expose shared resources through application state/dependencies rather than creating them inside every route.
+- [x] Build a `yield` dependency with cleanup in `finally`; test both successful and failing handlers.
+- [x] Explain the difference between process-wide resource ownership and request-scoped resource ownership.
+- [x] Ensure synchronous and asynchronous test fixtures execute startup and shutdown; explicitly manage lifespan around async HTTPX transport tests.
 
 **Deliverable:** Tested startup, shutdown, and exception-safe request cleanup.
+
+**T12 complete:** Application lifespan owns the shared AsyncClient, request
+resources use a `yield` dependency with exception-safe cleanup, and synchronous
+plus explicit asynchronous lifespan tests verify startup and shutdown. The
+implementation and lifecycle explanation are documented in
+[T12_D12.md](T12_D12.md).
 
 ### T13 - Day 13: Add database models, migrations, and async sessions
 
