@@ -176,14 +176,22 @@ implementation and lifecycle explanation are documented in
 ### T13 - Day 13: Add database models, migrations, and async sessions
 
 - [ ] Configure PostgreSQL, an async driver, `create_async_engine()`, and `async_sessionmaker()` from environment settings.
-- [ ] Create SQLAlchemy 2.0 models for users, inventory, orders, and order items with appropriate keys, relationships, constraints, and indexes.
-- [ ] Initialize Alembic using an async-compatible setup; connect model metadata and create the initial migration.
+- [x] Configure PostgreSQL, an async driver, `create_async_engine()`, and `async_sessionmaker()` from environment settings.
+- [x] Create SQLAlchemy 2.0 models for users, inventory, orders, and order items with appropriate keys, relationships, constraints, and indexes.
+- [x] Initialize Alembic using an async-compatible setup; connect model metadata and create the initial migration.
 - [ ] Verify migration upgrade and controlled downgrade against a disposable development database.
-- [ ] Initialize/dispose database resources through lifespan; implement `get_db` with one session per request and exception-safe rollback/close.
-- [ ] Configure `expire_on_commit=False` where appropriate and explain why it does not load previously unloaded relationships.
-- [ ] Load relationships explicitly with `selectinload()` or `joinedload()`; reproduce and fix diagnostic scenario 2, `MissingGreenlet`.
+- [x] Initialize/dispose database resources through lifespan; implement `get_db` with one session per request and exception-safe rollback/close.
+- [x] Configure `expire_on_commit=False` where appropriate and explain why it does not load previously unloaded relationships.
+- [x] Load relationships explicitly with `selectinload()` or `joinedload()`; reproduce and fix diagnostic scenario 2, `MissingGreenlet`.
 
 **Deliverable:** A migrated database, isolated sessions, and response serialization that performs no unexpected lazy I/O.
+**T13 implementation complete:** SQLAlchemy async engine/session configuration,
+four PostgreSQL-ready models, async Alembic setup, and request lifecycle cleanup
+are implemented and tested. Migration SQL is generated for upgrade/downgrade;
+live upgrade and controlled downgrade await a disposable PostgreSQL URL supplied
+through `OIM_DATABASE_URL`. The implementation and
+`MissingGreenlet`/eager-loading guidance are documented in
+[T13_D13.md](T13_D13.md).
 
 ### T14 - Day 14: Implement transactional inventory and order workflows
 

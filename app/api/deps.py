@@ -7,8 +7,10 @@ from typing import Annotated
 import httpx
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.db.session import get_db
 from app.services.inventory import InventoryStore
 
 
@@ -31,6 +33,7 @@ def get_application_settings(request: Request) -> Settings:
 
 
 SettingsDependency = Annotated[Settings, Depends(get_application_settings)]
+DatabaseSessionDependency = Annotated[AsyncSession, Depends(get_db)]
 
 
 def get_pagination(

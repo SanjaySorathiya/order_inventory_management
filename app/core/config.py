@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     upstream_timeout_seconds: float = Field(default=2.0, gt=0)
     upstream_max_connections: int = Field(default=20, gt=0)
     upstream_max_keepalive_connections: int = Field(default=10, ge=0)
+    database_url: str = Field(
+        default="postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/order_inventory",
+        min_length=1,
+    )
+    database_echo: bool = False
+    database_pool_size: int = Field(default=5, gt=0)
+    database_max_overflow: int = Field(default=10, ge=0)
 
 
 @lru_cache
