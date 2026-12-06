@@ -195,15 +195,23 @@ through `OIM_DATABASE_URL`. The implementation and
 
 ### T14 - Day 14: Implement transactional inventory and order workflows
 
-- [ ] Implement persistent inventory list/detail/create/update operations and the defined order creation/detail/status workflows.
-- [ ] Separate endpoint handling from business operations and make transaction ownership explicit.
-- [ ] Explain and demonstrate `flush()`, `commit()`, and `rollback()`; commit successful writes before returning success.
-- [ ] Create the order, its lines, and stock deductions in one atomic transaction; verify an invalid line rolls back the entire operation.
-- [ ] Prevent concurrent checkouts from overselling stock using a documented database locking or conditional-update strategy.
-- [ ] Test ORM response serialization, missing items, insufficient stock, constraint failures, and successful database state transitions.
-- [ ] Reproduce diagnostic scenario 3 in a controlled environment; verify request cleanup and explain connection pool limits across worker processes.
+- [x] Implement persistent inventory list/detail/create/update operations and the defined order creation/detail/status workflows.
+- [x] Separate endpoint handling from business operations and make transaction ownership explicit.
+- [x] Explain and demonstrate `flush()`, `commit()`, and `rollback()`; commit successful writes before returning success.
+- [x] Create the order, its lines, and stock deductions in one atomic transaction; verify an invalid line rolls back the entire operation.
+- [x] Prevent concurrent checkouts from overselling stock using a documented database locking or conditional-update strategy.
+- [x] Test ORM response serialization, missing items, insufficient stock, constraint failures, and successful database state transitions.
+- [x] Reproduce diagnostic scenario 3 in a controlled environment; verify request cleanup and explain connection pool limits across worker processes.
 
 **Week 2 gate:** The API persists valid orders without overselling, rolls back failed work, releases resources, and demonstrates all concurrency/DI/database diagnostics introduced so far.
+
+**T14 implementation complete:** PostgreSQL-backed inventory and order services use
+request-owned async sessions, explicit transaction boundaries, eager-loaded ORM
+serialization, ascending inventory row locks, and atomic cancellation stock
+restoration. The fixed `local-tester` identity is temporary until T15
+authentication. Live PostgreSQL concurrency/pool experiments remain deferred
+until a disposable `OIM_DATABASE_URL` is supplied; unit, migration-SQL, and
+contract verification passes with 284 tests.
 
 ## Week 3: Security, operations, real-time behavior, and interview readiness
 

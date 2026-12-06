@@ -17,9 +17,6 @@ def client():
     ("method", "path"),
     [
         ("post", "/api/v1/auth/token"),
-        ("post", "/api/v1/orders"),
-        ("get", "/api/v1/orders/1"),
-        ("patch", "/api/v1/orders/1/status"),
         ("get", "/api/v1/orders/1/events"),
     ],
 )

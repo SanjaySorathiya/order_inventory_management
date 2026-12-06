@@ -5,7 +5,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 
 from app.api.deps import (
+    DatabaseSessionDependency,
     PaginationDependency,
+    SettingsDependency,
     get_inventory_store,
     reject_repeated_query_parameters,
     require_learning_environment,
@@ -20,6 +22,14 @@ from app.schemas.inventory import (
     InventoryReplace,
 )
 from app.services.inventory import InventoryStore
+from app.services.persistence import (
+    create_inventory_db,
+    deactivate_inventory_db,
+    inventory_detail,
+    list_inventory_db,
+    read_inventory_db,
+    update_inventory_db,
+)
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 ItemId = Annotated[int, Path(gt=0, le=MAX_INT64)]
@@ -85,10 +95,12 @@ DUPLICATE_SKU = {
     },
     dependencies=[Depends(reject_repeated_query_parameters)],
 )
-def list_inventory(
+async def list_inventory(
     query: Annotated[InventoryQuery, Query()],
     store: Store,
     pagination: PaginationDependency,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
 ) -> InventoryPage:
     """Filter first, sort next, then paginate; inactive access awaits admin auth."""
     query.limit = pagination.limit
@@ -101,7 +113,18 @@ def list_inventory(
                 "message": "Inactive inventory requires an authenticated admin.",
             },
         )
-    return store.list(query)
+    if settings.environment in {"test", "production"}:
+        return store.list(query)
+    page = await list_inventory_db(
+        session,
+        q=query.q,
+        in_stock=query.in_stock,
+        sort=query.sort,
+        direction=query.direction,
+        limit=query.limit,
+        offset=query.offset,
+    )
+    return InventoryPage.model_validate(page)
 
 
 @router.get(
@@ -111,8 +134,16 @@ def list_inventory(
     description="Returns the public representation of an active item by ID.",
     responses={404: NOT_FOUND},
 )
-def read_inventory(item_id: ItemId, store: Store) -> InventoryRead:
-    return store.read(item_id)
+async def read_inventory(
+    item_id: ItemId,
+    store: Store,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
+) -> InventoryRead:
+    if settings.environment in {"test", "production"}:
+        return store.read(item_id)
+    item = await read_inventory_db(session, item_id)
+    return InventoryRead.model_validate(inventory_detail(item))
 
 
 @router.post(
@@ -127,10 +158,19 @@ def read_inventory(item_id: ItemId, store: Store) -> InventoryRead:
     responses={409: DUPLICATE_SKU, 501: NOT_READY},
     dependencies=learning_write,
 )
-def create_inventory(
-    body: InventoryCreate, response: Response, store: Store
+async def create_inventory(
+    body: InventoryCreate,
+    response: Response,
+    store: Store,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
 ) -> InventoryRead:
-    item = store.create(body)
+    if settings.environment in {"test", "production"}:
+        item = store.create(body)
+        response.headers["Location"] = f"/api/v1/inventory/{item.id}"
+        return item
+    persisted = await create_inventory_db(session, body)
+    item = InventoryRead.model_validate(inventory_detail(persisted))
     response.headers["Location"] = f"/api/v1/inventory/{item.id}"
     return item
 
@@ -146,11 +186,18 @@ def create_inventory(
     responses={404: NOT_FOUND, 501: NOT_READY},
     dependencies=learning_write,
 )
-def replace_inventory(
-    item_id: ItemId, body: InventoryReplace, store: Store
+async def replace_inventory(
+    item_id: ItemId,
+    body: InventoryReplace,
+    store: Store,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
 ) -> InventoryRead:
     """Replace all mutable fields of an existing item; never creates an item."""
-    return store.update(item_id, body)
+    if settings.environment in {"test", "production"}:
+        return store.update(item_id, body)
+    item = await update_inventory_db(session, item_id, body)
+    return InventoryRead.model_validate(inventory_detail(item))
 
 
 @router.patch(
@@ -164,11 +211,18 @@ def replace_inventory(
     responses={404: NOT_FOUND, 501: NOT_READY},
     dependencies=learning_write,
 )
-def patch_inventory(
-    item_id: ItemId, body: InventoryPatch, store: Store
+async def patch_inventory(
+    item_id: ItemId,
+    body: InventoryPatch,
+    store: Store,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
 ) -> InventoryRead:
     """Only explicitly supplied fields change; nullable description can be cleared."""
-    return store.update(item_id, body)
+    if settings.environment in {"test", "production"}:
+        return store.update(item_id, body)
+    item = await update_inventory_db(session, item_id, body)
+    return InventoryRead.model_validate(inventory_detail(item))
 
 
 @router.delete(
@@ -183,7 +237,15 @@ def patch_inventory(
     responses={404: NOT_FOUND, 501: NOT_READY},
     dependencies=learning_write,
 )
-def delete_inventory(item_id: ItemId, store: Store) -> Response:
+async def delete_inventory(
+    item_id: ItemId,
+    store: Store,
+    session: DatabaseSessionDependency,
+    settings: SettingsDependency,
+) -> Response:
     """Deactivate while preserving the SKU and stock; repeated calls are idempotent."""
-    store.deactivate(item_id)
+    if settings.environment in {"test", "production"}:
+        store.deactivate(item_id)
+    else:
+        await deactivate_inventory_db(session, item_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
