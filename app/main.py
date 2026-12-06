@@ -46,9 +46,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.debug,
         dependencies=[Depends(get_application_settings)],
         description=(
-            "T03 learning API: inventory uses process-local memory. "
-            "Inventory writes are unauthenticated in development/test and disabled "
-            "in production until T15-T16. Auth and order routes return 501."
+            "T14 order and inventory API. Catalog data and orders persist outside "
+            "the temporary test environment; authentication remains in T15-T16."
         ),
         lifespan=lifespan,
     )

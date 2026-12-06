@@ -1,73 +1,80 @@
-"""Order route registration and path binding; workflows arrive in T14-T19."""
+"""Order route registration and T14 transactional workflows."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Response, status
 
+from app.api.deps import DatabaseSessionDependency
 from app.schemas.inventory import MAX_INT64
+from app.schemas.orders import (
+    OrderCreate,
+    OrderRead,
+    OrderStatusUpdate,
+)
+from app.services.persistence import (
+    change_order_status_db,
+    create_order_db,
+    order_detail,
+    read_order_db,
+)
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 OrderId = Annotated[int, Path(gt=0, le=MAX_INT64)]
 
-NOT_IMPLEMENTED = {
-    "description": (
-        "Order workflows are not implemented yet. The contract response (for example "
-        "201 or 200 with OrderRead) is added with persistence and authentication."
-    ),
-    "content": {
-        "application/json": {
-            "example": {
-                "detail": {
-                    "code": "orders_not_implemented",
-                    "message": "Order workflows require the later persistence and auth tasks.",
-                }
-            }
-        }
-    },
-}
-
-
-def _pending() -> None:
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "code": "orders_not_implemented",
-            "message": "Order workflows require the later persistence and auth tasks.",
-        },
-    )
-
 
 @router.post(
     "",
-    status_code=501,
-    summary="Create an order (pending)",
-    description="Checkout arrives in T14. Currently returns 501 with a structured detail.",
-    responses={501: NOT_IMPLEMENTED},
+    status_code=status.HTTP_201_CREATED,
+    response_model=OrderRead,
+    summary="Create an order",
+    description="Creates an order and deducts locked inventory stock atomically.",
+    responses={
+        404: {"description": "An inventory item was missing or inactive."},
+        409: {"description": "Stock was insufficient or a constraint was violated."},
+    },
 )
-def create_order() -> None:
-    _pending()
+async def create_order(
+    body: OrderCreate,
+    response: Response,
+    session: DatabaseSessionDependency,
+) -> OrderRead:
+    order = await create_order_db(session, body)
+    response.headers["Location"] = f"/api/v1/orders/{order.id}"
+    return OrderRead.model_validate(order_detail(order))
 
 
 @router.get(
     "/{order_id}",
-    status_code=501,
-    summary="Get an order (pending)",
-    description="Owner/admin order reads arrive in T16. Currently returns 501.",
-    responses={501: NOT_IMPLEMENTED},
+    response_model=OrderRead,
+    summary="Get an order",
+    description="Temporary T14 order read before T16 ownership authorization.",
+    responses={404: {"description": "The order was not found."}},
 )
-def read_order(order_id: OrderId) -> None:
-    _pending()
+async def read_order(
+    order_id: OrderId,
+    session: DatabaseSessionDependency,
+) -> OrderRead:
+    order = await read_order_db(session, order_id)
+    return OrderRead.model_validate(order_detail(order))
 
 
 @router.patch(
     "/{order_id}/status",
-    status_code=501,
-    summary="Change order status (pending)",
-    description="Admin status transitions arrive in T14/T16. Currently returns 501.",
-    responses={501: NOT_IMPLEMENTED},
+    response_model=OrderRead,
+    summary="Change order status",
+    description="Applies the T14 order lifecycle transitions atomically.",
+    responses={
+        404: {"description": "The order was not found."},
+        409: {"description": "The status transition is not allowed."},
+    },
 )
-def change_order_status(order_id: OrderId) -> None:
-    _pending()
+async def change_order_status(
+    order_id: OrderId,
+    body: OrderStatusUpdate,
+    session: DatabaseSessionDependency,
+) -> OrderRead:
+    order = await change_order_status_db(session, order_id, body)
+    return OrderRead.model_validate(order_detail(order))
 
 
 @router.get(
@@ -75,7 +82,15 @@ def change_order_status(order_id: OrderId) -> None:
     status_code=501,
     summary="Track order status (pending)",
     description="Real-time order tracking arrives in T19. Currently returns 501.",
-    responses={501: NOT_IMPLEMENTED},
+    responses={
+        501: {"description": "Real-time order tracking is not implemented until T19."}
+    },
 )
 def track_order(order_id: OrderId) -> None:
-    _pending()
+    raise HTTPException(
+        status_code=501,
+        detail={
+            "code": "orders_not_implemented",
+            "message": "Real-time order tracking arrives in T19.",
+        },
+    )
