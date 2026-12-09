@@ -16,7 +16,6 @@ def client():
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("post", "/api/v1/auth/token"),
         ("get", "/api/v1/orders/1/events"),
     ],
 )

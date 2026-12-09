@@ -12,7 +12,7 @@ HTTP_METHODS = ("get", "post", "put", "patch", "delete")
 # added with their owning task (see docs/T07_D7.md, "Contract gaps").
 EXPECTED_RESPONSES = {
     ("/health", "get"): {"200"},
-    ("/api/v1/auth/token", "post"): {"501"},
+    ("/api/v1/auth/token", "post"): {"200", "401", "403", "422"},
     ("/api/v1/inventory", "get"): {"200", "403", "422"},
     ("/api/v1/inventory", "post"): {"201", "409", "422", "501"},
     ("/api/v1/inventory/{item_id}", "get"): {"200", "404", "422"},
@@ -107,5 +107,5 @@ def test_known_contract_gaps_are_not_claimed_as_implemented(spec) -> None:
     paths = spec["paths"]
 
     assert "/health/ready" not in paths
-    assert "200" not in paths["/api/v1/auth/token"]["post"]["responses"]
+    assert "200" in paths["/api/v1/auth/token"]["post"]["responses"]
     assert "200" not in paths["/api/v1/orders"]["post"]["responses"]
