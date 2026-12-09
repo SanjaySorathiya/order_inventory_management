@@ -5,13 +5,24 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import httpx
+import jwt
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.session import get_db
+from app.schemas.auth import UserRead
+from app.services.auth import decode_access_token
 from app.services.inventory import InventoryStore
+
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="/api/v1/auth/token",
+    auto_error=False,
+)
+
+BearerCredentialsDependency = Annotated[str | None, Depends(oauth2_scheme)]
 
 
 @dataclass(frozen=True)
@@ -34,6 +45,34 @@ def get_application_settings(request: Request) -> Settings:
 
 SettingsDependency = Annotated[Settings, Depends(get_application_settings)]
 DatabaseSessionDependency = Annotated[AsyncSession, Depends(get_db)]
+
+
+async def get_current_user(
+    request: Request,
+    credentials: BearerCredentialsDependency,
+) -> UserRead:
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+            detail={"code": "missing_token", "message": "Bearer credentials are required."},
+        )
+    try:
+        payload = decode_access_token(request.app.state.settings, credentials)
+        user_id = int(payload["sub"])
+        if user_id <= 0:
+            raise ValueError("invalid subject")
+        return UserRead(
+            id=user_id,
+            username=payload["username"],
+            role=payload["role"],
+        )
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+            detail={"code": "invalid_token", "message": "The bearer token is invalid."},
+        )
 
 
 def get_pagination(

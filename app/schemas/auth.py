@@ -45,3 +45,13 @@ class UserRead(BaseModel):
     id: PositiveId
     username: Username
     role: Literal["customer", "admin"]
+
+
+class TokenRead(BaseModel):
+    """Signed bearer access-token response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int = Field(gt=0)

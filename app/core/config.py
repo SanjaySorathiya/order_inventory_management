@@ -38,6 +38,19 @@ class Settings(BaseSettings):
     database_echo: bool = False
     database_pool_size: int = Field(default=5, gt=0)
     database_max_overflow: int = Field(default=10, ge=0)
+    jwt_algorithm: Literal["RS256"] = "RS256"
+    jwt_private_key_pem: str = ""
+    jwt_public_key_pem: str = ""
+    jwt_issuer: str = "order-inventory-mgmt"
+    access_token_ttl_minutes: int = Field(default=30, gt=0, le=1440)
+
+    @property
+    def jwt_access_token_minutes(self) -> int:
+        return self.access_token_ttl_minutes
+
+    @jwt_access_token_minutes.setter
+    def jwt_access_token_minutes(self, value: int) -> None:
+        self.access_token_ttl_minutes = value
 
 
 @lru_cache

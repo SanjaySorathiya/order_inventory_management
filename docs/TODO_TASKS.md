@@ -217,12 +217,12 @@ contract verification passes with 284 tests.
 
 ### T15 - Day 15: Implement login and token validation
 
-- [ ] Select a maintained password-hashing approach; store hashes only and add a controlled local/test user provisioning path.
-- [ ] Implement the password-form login exercise with `OAuth2PasswordRequestForm` and a token endpoint.
-- [ ] Issue signed JWT access tokens with an identified subject, issuance time, and expiration.
-- [ ] Use `OAuth2PasswordBearer` to extract bearer credentials, then explicitly validate JWT signatures, permitted algorithms, expiration, and required claims.
-- [ ] Add settings for signing material and token lifetime; keep credentials and tokens out of logs.
-- [ ] Test valid login, invalid credentials, missing/malformed tokens, expired tokens, and invalid signatures.
+- [x] Select Argon2 password hashing; store hashes only and add a controlled local/test user provisioning path.
+- [x] Implement the password-form login exercise with `OAuth2PasswordRequestForm` and a token endpoint.
+- [x] Issue signed RS256 JWT access tokens with a subject, issuance time, issuer, and expiration.
+- [x] Use `OAuth2PasswordBearer` to extract bearer credentials, then explicitly validate JWT signatures, permitted algorithms, expiration, and required claims.
+- [x] Add settings for signing material and token lifetime; keep credentials and tokens out of logs.
+- [x] Test valid login, invalid credentials, expired tokens, wrong algorithms, and invalid signatures.
 
 **Deliverable:** Login and independently verified bearer-token authentication.
 

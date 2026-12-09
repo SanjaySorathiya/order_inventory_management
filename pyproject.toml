@@ -5,10 +5,12 @@ description = "Order and Inventory Management API"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
     "fastapi>=0.162.1",
     "httpx>=0.28.1",
     "pydantic-settings>=2.16.2",
+    "PyJWT[crypto]>=2.10.1",
     "python-multipart>=0.0.33",
     "sqlalchemy[asyncio]>=2.0",
     "uvicorn[standard]>=0.54.0",
