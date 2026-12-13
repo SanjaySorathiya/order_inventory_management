@@ -19,6 +19,13 @@ ITEM = {
 def client():
     settings = Settings(_env_file=None, environment="test")
     with TestClient(create_app(settings)) as test_client:
+        login = test_client.post(
+            "/api/v1/auth/token",
+            data={"username": "admin", "password": "password", "grant_type": "password"},
+        )
+        test_client.headers.update(
+            {"Authorization": f"Bearer {login.json()['access_token']}"}
+        )
         yield test_client
 
 

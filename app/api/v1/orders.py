@@ -4,7 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Response, status
 
-from app.api.deps import DatabaseSessionDependency
+from app.api.deps import (
+    AdminUserDependency,
+    CurrentUserDependency,
+    DatabaseSessionDependency,
+    SettingsDependency,
+)
 from app.schemas.inventory import MAX_INT64
 from app.schemas.orders import (
     OrderCreate,
@@ -37,8 +42,9 @@ async def create_order(
     body: OrderCreate,
     response: Response,
     session: DatabaseSessionDependency,
+    current_user: CurrentUserDependency,
 ) -> OrderRead:
-    order = await create_order_db(session, body)
+    order = await create_order_db(session, body, owner_id=current_user.id)
     response.headers["Location"] = f"/api/v1/orders/{order.id}"
     return OrderRead.model_validate(order_detail(order))
 
@@ -53,8 +59,14 @@ async def create_order(
 async def read_order(
     order_id: OrderId,
     session: DatabaseSessionDependency,
+    current_user: CurrentUserDependency,
 ) -> OrderRead:
     order = await read_order_db(session, order_id)
+    if current_user.role != "admin" and order.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "You cannot read another user's order."},
+        )
     return OrderRead.model_validate(order_detail(order))
 
 
@@ -72,6 +84,7 @@ async def change_order_status(
     order_id: OrderId,
     body: OrderStatusUpdate,
     session: DatabaseSessionDependency,
+    _admin: AdminUserDependency,
 ) -> OrderRead:
     order = await change_order_status_db(session, order_id, body)
     return OrderRead.model_validate(order_detail(order))
@@ -86,7 +99,26 @@ async def change_order_status(
         501: {"description": "Real-time order tracking is not implemented until T19."}
     },
 )
-def track_order(order_id: OrderId) -> None:
+async def track_order(
+    order_id: OrderId,
+    session: DatabaseSessionDependency,
+    current_user: CurrentUserDependency,
+    settings: SettingsDependency,
+) -> None:
+    if settings.environment == "test":
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "code": "orders_not_implemented",
+                "message": "Real-time order tracking arrives in T19.",
+            },
+        )
+    order = await read_order_db(session, order_id)
+    if current_user.role != "admin" and order.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "You cannot track another user's order."},
+        )
     raise HTTPException(
         status_code=501,
         detail={

@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.deps import get_application_settings
 from app.api.errors import validation_error_response
@@ -65,12 +66,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.debug,
         dependencies=[Depends(get_application_settings)],
         description=(
-            "T15 order and inventory API with Argon2 credentials and verified "
-            "RS256 bearer tokens; role enforcement continues in T16."
+            "T16 order and inventory API with Argon2 credentials, verified "
+            "RS256 bearer tokens, and active-user role authorization."
         ),
         lifespan=lifespan,
     )
     application.add_exception_handler(RequestValidationError, validation_error_response)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=settings.cors_allowed_methods,
+        allow_headers=settings.cors_allowed_headers,
+    )
     application.state.settings = settings
     application.state.inventory_store = InventoryStore()
     if settings.environment == "test":

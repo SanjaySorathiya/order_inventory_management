@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     jwt_public_key_pem: str = ""
     jwt_issuer: str = "order-inventory-mgmt"
     access_token_ttl_minutes: int = Field(default=30, gt=0, le=1440)
+    cors_allowed_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
+    cors_allowed_methods: list[str] = Field(
+        default_factory=lambda: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    )
+    cors_allowed_headers: list[str] = Field(
+        default_factory=lambda: ["Authorization", "Content-Type", "Accept"]
+    )
 
     @property
     def jwt_access_token_minutes(self) -> int:

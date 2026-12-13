@@ -89,13 +89,14 @@ async def list_inventory_db(
     direction: str,
     limit: int,
     offset: int,
+    include_inactive: bool = False,
 ) -> dict:
-    base: Select = select(InventoryItem).where(InventoryItem.is_active.is_(True))
-    count_statement = (
-        select(func.count())
-        .select_from(InventoryItem)
-        .where(InventoryItem.is_active.is_(True))
-    )
+    base: Select = select(InventoryItem)
+    count_from: Select = select(func.count()).select_from(InventoryItem)
+    if not include_inactive:
+        base = base.where(InventoryItem.is_active.is_(True))
+        count_from = count_from.where(InventoryItem.is_active.is_(True))
+    count_statement = count_from
     if q is not None:
         pattern = f"%{q}%"
         filter_expression = InventoryItem.name.ilike(pattern) | InventoryItem.sku.ilike(
@@ -123,13 +124,16 @@ async def list_inventory_db(
     }
 
 
-async def read_inventory_db(session: AsyncSession, item_id: int) -> InventoryItem:
-    item = await session.scalar(
-        select(InventoryItem).where(
-            InventoryItem.id == item_id,
-            InventoryItem.is_active.is_(True),
-        )
-    )
+async def read_inventory_db(
+    session: AsyncSession,
+    item_id: int,
+    *,
+    include_inactive: bool = False,
+) -> InventoryItem:
+    statement = select(InventoryItem).where(InventoryItem.id == item_id)
+    if not include_inactive:
+        statement = statement.where(InventoryItem.is_active.is_(True))
+    item = await session.scalar(statement)
     if item is None:
         raise inventory_not_found()
     return item
@@ -221,7 +225,12 @@ async def ensure_local_test_user(session: AsyncSession) -> User:
     return user
 
 
-async def create_order_db(session: AsyncSession, body: OrderCreate) -> Order:
+async def create_order_db(
+    session: AsyncSession,
+    body: OrderCreate,
+    *,
+    owner_id: int | None = None,
+) -> Order:
     ids = [line.inventory_item_id for line in body.items]
     inventory = (
         (
@@ -252,9 +261,11 @@ async def create_order_db(session: AsyncSession, body: OrderCreate) -> Order:
                 },
             )
 
-    user = await ensure_local_test_user(session)
+    if owner_id is None:
+        user = await ensure_local_test_user(session)
+        owner_id = user.id
     order = Order(
-        user_id=user.id,
+        user_id=owner_id,
         status=OrderStatus.PENDING.value,
         currency="INR",
         total_minor=0,

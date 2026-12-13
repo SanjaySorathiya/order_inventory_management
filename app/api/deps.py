@@ -9,12 +9,18 @@ import jwt
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.session import get_db
+from app.models.user import User
 from app.schemas.auth import UserRead
-from app.services.auth import decode_access_token
+from app.services.auth import (
+    DatabaseCredentialVerifier,
+    StaticCredentialVerifier,
+    decode_access_token,
+)
 from app.services.inventory import InventoryStore
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -50,6 +56,7 @@ DatabaseSessionDependency = Annotated[AsyncSession, Depends(get_db)]
 async def get_current_user(
     request: Request,
     credentials: BearerCredentialsDependency,
+    session: DatabaseSessionDependency,
 ) -> UserRead:
     if credentials is None:
         raise HTTPException(
@@ -62,17 +69,71 @@ async def get_current_user(
         user_id = int(payload["sub"])
         if user_id <= 0:
             raise ValueError("invalid subject")
-        return UserRead(
-            id=user_id,
-            username=payload["username"],
-            role=payload["role"],
-        )
+        verifier = request.app.state.credential_verifier
+        if isinstance(verifier, StaticCredentialVerifier):
+            user, inactive = verifier.user_for_id(user_id)
+            if inactive:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"code": "inactive_user", "message": "This account is inactive."},
+                )
+            if user is None:
+                raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"}, detail={"code": "invalid_token", "message": "The bearer token is invalid."})
+            if payload.get("username") != user.username or payload.get("role") != user.role:
+                raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"}, detail={"code": "invalid_token", "message": "The bearer token is invalid."})
+            return user
+        if isinstance(verifier, DatabaseCredentialVerifier):
+            user = await session.scalar(select(User).where(User.id == user_id))
+            if user is None:
+                raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"}, detail={"code": "invalid_token", "message": "The bearer token is invalid."})
+            if not user.is_active:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"code": "inactive_user", "message": "This account is inactive."},
+                )
+            if payload.get("username") != user.username or payload.get("role") != user.role:
+                raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"}, detail={"code": "invalid_token", "message": "The bearer token is invalid."})
+            return UserRead(id=user.id, username=user.username, role=user.role)
+        return UserRead(id=user_id, username=payload["username"], role=payload["role"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise HTTPException(
             status_code=401,
             headers={"WWW-Authenticate": "Bearer"},
             detail={"code": "invalid_token", "message": "The bearer token is invalid."},
         )
+
+
+async def get_current_active_user(
+    current_user: Annotated[UserRead, Depends(get_current_user)],
+) -> UserRead:
+    """Current user is active because get_current_user verifies persisted account state."""
+    return current_user
+
+
+async def get_optional_current_user(
+    request: Request,
+    credentials: BearerCredentialsDependency,
+    session: DatabaseSessionDependency,
+) -> UserRead | None:
+    if credentials is None:
+        return None
+    return await get_current_user(request, credentials, session)
+
+
+async def require_admin(
+    current_user: Annotated[UserRead, Depends(get_current_active_user)],
+) -> UserRead:
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "Administrator access is required."},
+        )
+    return current_user
+
+
+CurrentUserDependency = Annotated[UserRead, Depends(get_current_active_user)]
+AdminUserDependency = Annotated[UserRead, Depends(require_admin)]
+OptionalUserDependency = Annotated[UserRead | None, Depends(get_optional_current_user)]
 
 
 def get_pagination(

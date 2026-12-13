@@ -28,6 +28,13 @@ REPLACE = {
 def client():
     settings = Settings(_env_file=None, environment="test")
     with TestClient(create_app(settings)) as test_client:
+        login = test_client.post(
+            "/api/v1/auth/token",
+            data={"username": "admin", "password": "password", "grant_type": "password"},
+        )
+        test_client.headers.update(
+            {"Authorization": f"Bearer {login.json()['access_token']}"}
+        )
         yield test_client
 
 
@@ -147,7 +154,7 @@ def test_delete_deactivates_idempotently_and_patch_can_reactivate(client):
         response = client.delete(path)
         assert response.status_code == 204
         assert response.content == b""
-    assert client.get(path).status_code == 404
+    assert client.get(path).status_code == 200
     assert client.get(BASE).json()["items"] == []
     response = client.patch(path, json={"is_active": True})
     assert response.status_code == 200
@@ -159,7 +166,7 @@ def test_delete_deactivates_idempotently_and_patch_can_reactivate(client):
 def test_put_can_reactivate_an_inactive_item(client):
     item = create_item(client, is_active=False)
     path = f"{BASE}/{item['id']}"
-    assert client.get(path).status_code == 404
+    assert client.get(path).status_code == 200
     assert client.put(path, json=REPLACE).status_code == 200
     assert client.get(path).json()["is_active"] is True
 
@@ -312,7 +319,9 @@ def test_pagination_uses_filtered_total_before_slicing(client, catalog):
 
 
 def test_anonymous_caller_cannot_include_inactive_inventory(client, catalog):
+    authorization = client.headers.pop("Authorization")
     response = client.get(BASE, params={"include_inactive": "true"})
+    client.headers["Authorization"] = authorization
     assert response.status_code == 403
     assert client.get(BASE, params={"include_inactive": "false"}).json()["total"] == 4
 
@@ -335,11 +344,8 @@ def test_production_inventory_writes_are_disabled():
             ("delete", f"{BASE}/1", None),
         ]:
             response = client.request(method, path, json=body)
-            assert response.status_code == 501
-            assert (
-                response.json()["detail"]["code"]
-                == "inventory_administration_not_ready"
-            )
+            assert response.status_code == 401
+            assert response.headers["www-authenticate"] == "Bearer"
         assert client.get(BASE).json()["total"] == 0
 
 
