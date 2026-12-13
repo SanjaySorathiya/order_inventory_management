@@ -68,12 +68,33 @@ async def issue_token(
 
     verifier = request.app.state.credential_verifier
     if isinstance(verifier, StaticCredentialVerifier):
-        authenticated = verifier.authenticate(credentials)
+        status = verifier.authenticate_status(credentials)
+        authenticated = verifier.authenticate(credentials) if status == "ok" else None
+        if status == "inactive":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "inactive_user",
+                    "message": "This account is inactive.",
+                },
+            )
     elif isinstance(verifier, DatabaseCredentialVerifier):
-        persisted = await verifier.authenticate(session, credentials.username, credentials.password)
+        status, persisted = await verifier.authenticate_status(
+            session,
+            credentials.username,
+            credentials.password,
+        )
+        if status == "inactive":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "inactive_user",
+                    "message": "This account is inactive.",
+                },
+            )
         authenticated = (
             UserRead(id=persisted.id, username=persisted.username, role=persisted.role)
-            if persisted is not None
+            if status == "ok" and persisted is not None
             else None
         )
     else:

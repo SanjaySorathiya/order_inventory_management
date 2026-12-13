@@ -228,14 +228,18 @@ contract verification passes with 284 tests.
 
 ### T16 - Day 16: Enforce authorization and configure CORS
 
-- [ ] Build `get_current_user` and `get_current_active_user` dependency chains backed by persisted users.
-- [ ] Implement the roles chosen in T01; restrict inventory administration and order status changes appropriately.
-- [ ] Protect order creation and enforce ownership/role checks on order reads and tracking access.
-- [ ] Distinguish unauthenticated 401 responses, including the relevant authentication header, from forbidden 403 responses.
-- [ ] Configure explicit allowed CORS origins, methods, and headers; avoid wildcard origins with credentialed requests.
-- [ ] Test role boundaries, inactive users, cross-user access, permitted preflight requests, and disallowed origins.
+- [x] Build `get_current_user` and `get_current_active_user` dependency chains backed by persisted users.
+- [x] Implement the roles chosen in T01; restrict inventory administration and order status changes appropriately.
+- [x] Protect order creation and enforce ownership/role checks on order reads and tracking access.
+- [x] Distinguish unauthenticated 401 responses, including the relevant authentication header, from forbidden 403 responses.
+- [x] Configure explicit allowed CORS origins, methods, and headers; avoid wildcard origins with credentialed requests.
+- [x] Test role boundaries, inactive users, cross-user access, permitted preflight requests, and disallowed origins.
 
 **Deliverable:** Protected resources with demonstrated authentication, authorization, and browser-origin behavior.
+
+**T16 complete:** See [T16_D16.md](T16_D16.md) for persisted/controlled
+static authorization, role boundaries, ownership checks, 401/403 behavior,
+and explicit CORS configuration. Continue with T17.
 
 ### T17 - Day 17: Add operational middleware and consistent exceptions
 

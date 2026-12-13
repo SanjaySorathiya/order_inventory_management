@@ -10,6 +10,13 @@ from app.main import create_app
 @pytest.fixture
 def client():
     with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        login = client.post(
+            "/api/v1/auth/token",
+            data={"username": "admin", "password": "password", "grant_type": "password"},
+        )
+        client.headers.update(
+            {"Authorization": f"Bearer {login.json()['access_token']}"}
+        )
         yield client
 
 
@@ -50,4 +57,4 @@ def test_openapi_registers_versioned_routes_with_tags_and_query_bounds(client):
     assert parameters["limit"]["schema"]["maximum"] == 100
     assert parameters["offset"]["schema"]["minimum"] == 0
     assert parameters["limit"]["required"] is False
-    assert "securitySchemes" not in schema.get("components", {})
+    assert "OAuth2PasswordBearer" in schema["components"]["securitySchemes"]

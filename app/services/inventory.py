@@ -58,10 +58,10 @@ class InventoryStore:
             self._next_id += 1
             return item
 
-    def read(self, item_id: int) -> InventoryRead:
+    def read(self, item_id: int, *, include_inactive: bool = False) -> InventoryRead:
         with self._lock:
             item = self._require(item_id)
-            if not item.is_active:
+            if not item.is_active and not include_inactive:
                 raise HTTPException(
                     status_code=404,
                     detail={
@@ -73,7 +73,11 @@ class InventoryStore:
 
     def list(self, query: InventoryQuery) -> InventoryPage:
         with self._lock:
-            items = [item for item in self._items.values() if item.is_active]
+            items = [
+                item
+                for item in self._items.values()
+                if item.is_active or query.include_inactive == "true"
+            ]
         if query.q is not None:
             term = query.q.casefold()
             items = [

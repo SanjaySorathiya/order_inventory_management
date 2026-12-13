@@ -5,12 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 
 from app.api.deps import (
+    AdminUserDependency,
     DatabaseSessionDependency,
+    OptionalUserDependency,
     PaginationDependency,
     SettingsDependency,
     get_inventory_store,
     reject_repeated_query_parameters,
-    require_learning_environment,
 )
 from app.schemas.inventory import (
     MAX_INT64,
@@ -34,7 +35,6 @@ from app.services.persistence import (
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 ItemId = Annotated[int, Path(gt=0, le=MAX_INT64)]
 Store = Annotated[InventoryStore, Depends(get_inventory_store)]
-learning_write = [Depends(require_learning_environment)]
 
 NOT_FOUND = {
     "description": "No active inventory item has this identifier.",
@@ -101,11 +101,14 @@ async def list_inventory(
     pagination: PaginationDependency,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    optional_user: OptionalUserDependency,
 ) -> InventoryPage:
-    """Filter first, sort next, then paginate; inactive access awaits admin auth."""
+    """Filter first, sort next, then paginate."""
     query.limit = pagination.limit
     query.offset = pagination.offset
-    if query.include_inactive == "true":
+    if query.include_inactive == "true" and (
+        optional_user is None or optional_user.role != "admin"
+    ):
         raise HTTPException(
             status_code=403,
             detail={
@@ -123,6 +126,7 @@ async def list_inventory(
         direction=query.direction,
         limit=query.limit,
         offset=query.offset,
+        include_inactive=query.include_inactive == "true",
     )
     return InventoryPage.model_validate(page)
 
@@ -139,10 +143,42 @@ async def read_inventory(
     store: Store,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    optional_user: OptionalUserDependency,
 ) -> InventoryRead:
+    include_inactive = optional_user is not None
+    if optional_user is None:
+        include_inactive = False
     if settings.environment in {"test", "production"}:
-        return store.read(item_id)
-    item = await read_inventory_db(session, item_id)
+        try:
+            item = store.read(item_id, include_inactive=include_inactive)
+        except HTTPException:
+            raise HTTPException(
+                status_code=404,
+                detail={
+                    "code": "inventory_item_not_found",
+                    "message": "Inventory item was not found.",
+                },
+            )
+        if (
+            not item.is_active
+            and optional_user is not None
+            and optional_user.role == "customer"
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "forbidden", "message": "Inactive inventory is restricted."},
+            )
+        return item
+    item = await read_inventory_db(
+        session,
+        item_id,
+        include_inactive=include_inactive,
+    )
+    if not item.is_active and optional_user is not None and optional_user.role == "customer":
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "Inactive inventory is restricted."},
+        )
     return InventoryRead.model_validate(inventory_detail(item))
 
 
@@ -156,7 +192,6 @@ async def read_inventory(
         "header. Disabled in production until authentication exists."
     ),
     responses={409: DUPLICATE_SKU, 501: NOT_READY},
-    dependencies=learning_write,
 )
 async def create_inventory(
     body: InventoryCreate,
@@ -164,6 +199,7 @@ async def create_inventory(
     store: Store,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    _admin: AdminUserDependency,
 ) -> InventoryRead:
     if settings.environment in {"test", "production"}:
         item = store.create(body)
@@ -184,7 +220,6 @@ async def create_inventory(
         "SKU and identifiers are immutable."
     ),
     responses={404: NOT_FOUND, 501: NOT_READY},
-    dependencies=learning_write,
 )
 async def replace_inventory(
     item_id: ItemId,
@@ -192,6 +227,7 @@ async def replace_inventory(
     store: Store,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    _admin: AdminUserDependency,
 ) -> InventoryRead:
     """Replace all mutable fields of an existing item; never creates an item."""
     if settings.environment in {"test", "production"}:
@@ -209,7 +245,6 @@ async def replace_inventory(
         "an empty body is rejected with 422."
     ),
     responses={404: NOT_FOUND, 501: NOT_READY},
-    dependencies=learning_write,
 )
 async def patch_inventory(
     item_id: ItemId,
@@ -217,6 +252,7 @@ async def patch_inventory(
     store: Store,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    _admin: AdminUserDependency,
 ) -> InventoryRead:
     """Only explicitly supplied fields change; nullable description can be cleared."""
     if settings.environment in {"test", "production"}:
@@ -235,13 +271,13 @@ async def patch_inventory(
         "204 response; repeated calls are idempotent."
     ),
     responses={404: NOT_FOUND, 501: NOT_READY},
-    dependencies=learning_write,
 )
 async def delete_inventory(
     item_id: ItemId,
     store: Store,
     session: DatabaseSessionDependency,
     settings: SettingsDependency,
+    _admin: AdminUserDependency,
 ) -> Response:
     """Deactivate while preserving the SKU and stock; repeated calls are idempotent."""
     if settings.environment in {"test", "production"}:

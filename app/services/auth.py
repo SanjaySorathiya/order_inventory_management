@@ -17,6 +17,12 @@ from app.schemas.auth import LoginInput, UserRead
 _DEMO_USERNAME = "admin"
 _DEMO_PASSWORD = "password"
 _DEMO_USER = UserRead(id=1, username=_DEMO_USERNAME, role="admin")
+_DEMO_CUSTOMER_USERNAME = "customer"
+_DEMO_CUSTOMER_PASSWORD = "password"
+_DEMO_CUSTOMER = UserRead(id=2, username=_DEMO_CUSTOMER_USERNAME, role="customer")
+_DEMO_INACTIVE_USERNAME = "inactive"
+_DEMO_INACTIVE_PASSWORD = "password"
+_DEMO_INACTIVE = UserRead(id=3, username=_DEMO_INACTIVE_USERNAME, role="customer")
 Argon2PasswordHasher = PasswordHasher
 
 
@@ -33,21 +39,61 @@ class StaticCredentialVerifier:
 
     def authenticate(self, credentials: LoginInput) -> UserRead | None:
         """Check demo credentials; production auth will use a different provider."""
-        if credentials.username != _DEMO_USERNAME:
-            return None
+        status = self.authenticate_status(credentials)
+        if status == "ok":
+            return self.user_for_username(credentials.username)
+        return None
+
+    def authenticate_status(self, credentials: LoginInput) -> str:
+        account = self._account_for_username(credentials.username)
+        if account is None:
+            return "invalid"
         try:
-            if not PasswordHasher().verify(self.password_hash, credentials.password):
-                return None
+            if not PasswordHasher().verify(account[1], credentials.password):
+                return "invalid"
         except (VerifyMismatchError, VerificationError):
+            return "invalid"
+        if account[2]:
+            return "inactive"
+        return "ok"
+
+    def user_for_username(self, username: str) -> UserRead | None:
+        account = self._account_for_username(username)
+        if account is None or account[2]:
             return None
-        return _DEMO_USER
+        return account[0]
+
+    def user_for_id(self, user_id: int) -> tuple[UserRead | None, bool]:
+        for user, password_hash, inactive in self._accounts:
+            if user.id == user_id:
+                return (None if inactive else user), inactive
+        return None, False
+
+    def _account_for_username(
+        self, username: str
+    ) -> tuple[UserRead, str, bool] | None:
+        for account in self._accounts:
+            if account[0].username == username:
+                return account
+        return None
+
+    @property
+    def _accounts(self) -> tuple[tuple[UserRead, str, bool], ...]:
+        return (
+            (_DEMO_USER, self._admin_password_hash, False),
+            (_DEMO_CUSTOMER, self._customer_password_hash, False),
+            (_DEMO_INACTIVE, self._inactive_password_hash, True),
+        )
 
     @property
     def password_hash(self) -> str:
-        return self._password_hash
+        return self._admin_password_hash
 
     def __init__(self) -> None:
-        self._password_hash = PasswordHasher().hash(_DEMO_PASSWORD)
+        hasher = PasswordHasher()
+        self._admin_password_hash = hasher.hash(_DEMO_PASSWORD)
+        self._customer_password_hash = hasher.hash(_DEMO_CUSTOMER_PASSWORD)
+        self._inactive_password_hash = hasher.hash(_DEMO_INACTIVE_PASSWORD)
 
 
 class DatabaseCredentialVerifier:
@@ -57,16 +103,27 @@ class DatabaseCredentialVerifier:
         self.password_hasher = PasswordHasher()
 
     async def authenticate(self, session, username: str, password: str) -> User | None:
+        status, user = await self.authenticate_status(session, username, password)
+        return user if status == "ok" else None
+
+    async def authenticate_status(
+        self,
+        session,
+        username: str,
+        password: str,
+    ) -> tuple[str, User | None]:
         result = await session.execute(select(User).where(User.username == username))
         user = result.scalar_one_or_none()
-        if user is None or not user.is_active:
-            return None
+        if user is None:
+            return "invalid", None
+        if not user.is_active:
+            return "inactive", user
         try:
             if not self.password_hasher.verify(user.password_hash, password):
-                return None
+                return "invalid", None
         except (VerifyMismatchError, VerificationError):
-            return None
-        return user
+            return "invalid", None
+        return "ok", user
 
 
 def hash_password(password: str) -> str:
