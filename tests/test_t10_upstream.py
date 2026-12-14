@@ -48,7 +48,7 @@ def test_upstream_timeout_uses_structured_504(client):
     response = client.get("/api/v1/upstream")
 
     assert response.status_code == 504
-    assert response.json()["detail"]["code"] == "upstream_timeout"
+    assert response.json()["error"]["code"] == "upstream_timeout"
 
 
 def test_upstream_http_error_uses_structured_502(client):
@@ -59,4 +59,4 @@ def test_upstream_http_error_uses_structured_502(client):
     response = client.get("/api/v1/upstream")
 
     assert response.status_code == 502
-    assert response.json()["detail"]["code"] == "upstream_http_error"
+    assert response.json()["error"]["code"] == "upstream_http_error"

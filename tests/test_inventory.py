@@ -176,7 +176,7 @@ def test_normalized_sku_is_unique_even_after_deactivation(client):
     client.delete(f"{BASE}/{item['id']}")
     response = client.post(BASE, json={**CREATE, "sku": " kb-001 "})
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "duplicate_sku"
+    assert response.json()["error"]["code"] == "duplicate_sku"
     assert client.get(BASE).json()["total"] == 0
 
 
@@ -220,7 +220,7 @@ def test_resource_identifiers_are_validated(client, item_id, method):
         kwargs["json"] = {"stock": 1}
     response = client.request(method, f"{BASE}/{item_id}", **kwargs)
     assert response.status_code == 422
-    assert any(error["loc"][0] == "path" for error in response.json()["detail"])
+    assert any(error["loc"][0] == "path" for error in response.json()["error"]["fields"])
 
 
 @pytest.mark.parametrize("method", ["get", "put", "patch", "delete"])
@@ -262,7 +262,7 @@ def test_missing_resource_returns_404_without_upsert(client, method):
 def test_inventory_rejects_invalid_unknown_and_repeated_queries(client, params):
     response = client.get(BASE, params=params)
     assert response.status_code == 422
-    assert any(error["loc"][0] == "query" for error in response.json()["detail"])
+    assert any(error["loc"][0] == "query" for error in response.json()["error"]["fields"])
 
 
 def test_query_filters_are_literal_trimmed_and_case_insensitive(client, catalog):
@@ -363,5 +363,6 @@ def test_validation_errors_do_not_echo_submitted_secrets(client, method, body):
     assert response.status_code == 422
     assert "private-request-value" not in response.text
     assert all(
-        {"loc", "msg", "type"} == error.keys() for error in response.json()["detail"]
+        {"loc", "msg", "type"} == error.keys()
+        for error in response.json()["error"]["fields"]
     )

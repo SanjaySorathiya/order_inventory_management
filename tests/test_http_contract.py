@@ -47,7 +47,7 @@ def test_missing_inventory_has_documented_error_detail(client):
     response = client.get(f"{INVENTORY}/999")
     assert response.status_code == 404
     assert response.json() == {
-        "detail": {
+        "error": {
             "code": "inventory_item_not_found",
             "message": "Inventory item was not found.",
         }
@@ -59,7 +59,7 @@ def test_duplicate_inventory_has_documented_conflict_detail(client):
     response = client.post(INVENTORY, json=ITEM)
     assert response.status_code == 409
     assert response.json() == {
-        "detail": {
+        "error": {
             "code": "duplicate_sku",
             "message": "An inventory item already uses this SKU.",
         }

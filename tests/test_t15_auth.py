@@ -63,7 +63,7 @@ def test_invalid_credentials_return_401_with_bearer_header(client) -> None:
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json()["detail"]["code"] == "invalid_credentials"
+    assert response.json()["error"]["code"] == "invalid_credentials"
 
 
 @pytest.mark.parametrize(

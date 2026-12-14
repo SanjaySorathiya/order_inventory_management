@@ -243,14 +243,18 @@ and explicit CORS configuration. Continue with T17.
 
 ### T17 - Day 17: Add operational middleware and consistent exceptions
 
-- [ ] Implement correlation IDs and request-duration logging with a consistent response header.
-- [ ] Demonstrate middleware execution for matched routes, failures, 404s, and 405s; compare its scope with dependencies.
-- [ ] Register handlers for domain exceptions, `StarletteHTTPException`, and FastAPI's `RequestValidationError`.
-- [ ] Preserve intentional status codes and authentication headers while standardizing error payloads.
-- [ ] Test validation errors, domain conflicts, unexpected failures, and error-response correlation IDs.
-- [ ] Explain when middleware, dependencies, or service-layer logic is the appropriate abstraction.
+- [x] Implement correlation IDs and request-duration logging with a consistent response header.
+- [x] Demonstrate middleware execution for matched routes, failures, 404s, and 405s; compare its scope with dependencies.
+- [x] Register handlers for domain exceptions, `StarletteHTTPException`, and FastAPI's `RequestValidationError`.
+- [x] Preserve intentional status codes and authentication headers while standardizing error payloads.
+- [x] Test validation errors, domain conflicts, unexpected failures, and error-response correlation IDs.
+- [x] Explain when middleware, dependencies, or service-layer logic is the appropriate abstraction.
 
 **Deliverable:** Observable request handling and a consistent, tested error contract.
+
+**T17 complete:** See [T17_D17.md](T17_D17.md) for the correlation/request
+duration middleware, standardized error envelope, exception handlers, and
+middleware/dependency/service abstraction guidance. Continue with T18.
 
 ### T18 - Day 18: Add post-commit notifications and study reliability
 
