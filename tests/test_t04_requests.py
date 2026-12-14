@@ -88,7 +88,7 @@ def test_headers_convert_underscores_and_cookies_keep_their_binding(client):
 def test_header_and_cookie_constraints(client, headers, location):
     response = client.get("/headers-cookies", headers=headers)
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == location
+    assert response.json()["error"]["fields"][0]["loc"] == location
 
 
 @pytest.mark.parametrize(
@@ -123,7 +123,8 @@ def test_wrong_formats_missing_fields_and_constraints(client, path, kwargs):
     assert response.status_code == 422
     assert "secret" not in response.text
     assert all(
-        set(error) == {"loc", "msg", "type"} for error in response.json()["detail"]
+        set(error) == {"loc", "msg", "type"}
+        for error in response.json()["error"]["fields"]
     )
 
 

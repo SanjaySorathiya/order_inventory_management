@@ -175,10 +175,10 @@ def client():
 
 def assert_structured_422(response, *expected_locs: tuple) -> list[dict]:
     assert response.status_code == 422
-    detail = response.json()["detail"]
-    assert set(detail[0]) == {"loc", "msg", "type"}
-    assert [tuple(error["loc"]) for error in detail] == list(expected_locs)
-    return detail
+    fields = response.json()["error"]["fields"]
+    assert set(fields[0]) == {"loc", "msg", "type"}
+    assert [tuple(error["loc"]) for error in fields] == list(expected_locs)
+    return fields
 
 
 def test_invalid_inventory_body_returns_locations_and_no_submitted_values(

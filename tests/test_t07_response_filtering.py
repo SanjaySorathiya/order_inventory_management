@@ -73,7 +73,9 @@ def test_invalid_client_body_is_422_and_leaves_server_healthy(client) -> None:
     )
 
     assert response.status_code == 422
-    locations = [error["loc"] for error in response.json()["detail"]]
+    locations = [
+        error["loc"] for error in response.json()["error"]["fields"]
+    ]
     assert ["body", "username"] in locations
     assert "ab" not in response.text
 

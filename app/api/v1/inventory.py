@@ -13,6 +13,7 @@ from app.api.deps import (
     get_inventory_store,
     reject_repeated_query_parameters,
 )
+from app.api.errors import DomainError
 from app.schemas.inventory import (
     MAX_INT64,
     InventoryCreate,
@@ -151,7 +152,7 @@ async def read_inventory(
     if settings.environment in {"test", "production"}:
         try:
             item = store.read(item_id, include_inactive=include_inactive)
-        except HTTPException:
+        except DomainError:
             raise HTTPException(
                 status_code=404,
                 detail={

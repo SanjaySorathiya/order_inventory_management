@@ -29,7 +29,7 @@ def client():
 def test_future_workflows_explicitly_return_501(client, method, path):
     response = client.request(method, path)
     assert response.status_code == 501
-    assert "not_implemented" in response.json()["detail"]["code"]
+    assert "not_implemented" in response.json()["error"]["code"]
 
 
 @pytest.mark.parametrize("order_id", ["0", "-1", "abc", "1.5"])
@@ -38,7 +38,7 @@ def test_order_placeholder_still_validates_path(client, order_id, suffix):
     method = "patch" if suffix == "/status" else "get"
     response = client.request(method, f"/api/v1/orders/{order_id}{suffix}")
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["path", "order_id"]
+    assert response.json()["error"]["fields"][0]["loc"] == ["path", "order_id"]
 
 
 def test_openapi_registers_versioned_routes_with_tags_and_query_bounds(client):

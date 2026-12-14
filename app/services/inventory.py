@@ -3,8 +3,7 @@
 from datetime import UTC, datetime
 from threading import Lock
 
-from fastapi import HTTPException
-
+from app.api.errors import DomainError
 from app.schemas.inventory import (
     InventoryCreate,
     InventoryPage,
@@ -27,24 +26,20 @@ class InventoryStore:
     def _require(self, item_id: int) -> InventoryRead:
         item = self._items.get(item_id)
         if item is None:
-            raise HTTPException(
+            raise DomainError(
                 status_code=404,
-                detail={
-                    "code": "inventory_item_not_found",
-                    "message": "Inventory item was not found.",
-                },
+                code="inventory_item_not_found",
+                message="Inventory item was not found.",
             )
         return item
 
     def create(self, body: InventoryCreate) -> InventoryRead:
         with self._lock:
             if body.sku in self._sku_ids:
-                raise HTTPException(
+                raise DomainError(
                     status_code=409,
-                    detail={
-                        "code": "duplicate_sku",
-                        "message": "An inventory item already uses this SKU.",
-                    },
+                    code="duplicate_sku",
+                    message="An inventory item already uses this SKU.",
                 )
             now = datetime.now(UTC)
             item = InventoryRead(
@@ -62,12 +57,10 @@ class InventoryStore:
         with self._lock:
             item = self._require(item_id)
             if not item.is_active and not include_inactive:
-                raise HTTPException(
+                raise DomainError(
                     status_code=404,
-                    detail={
-                        "code": "inventory_item_not_found",
-                        "message": "Inventory item was not found.",
-                    },
+                    code="inventory_item_not_found",
+                    message="Inventory item was not found.",
                 )
             return item
 

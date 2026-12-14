@@ -1,11 +1,11 @@
 """PostgreSQL persistence services for T14 inventory and order workflows."""
 
-from fastapi import HTTPException
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api.errors import DomainError
 from app.models.inventory import InventoryItem
 from app.models.order import Order
 from app.models.order_item import OrderItem
@@ -60,23 +60,19 @@ def order_detail(order: Order) -> dict:
     }
 
 
-def inventory_not_found() -> HTTPException:
-    return HTTPException(
+def inventory_not_found() -> DomainError:
+    return DomainError(
         status_code=404,
-        detail={
-            "code": "inventory_item_not_found",
-            "message": "Inventory item was not found.",
-        },
+        code="inventory_item_not_found",
+        message="Inventory item was not found.",
     )
 
 
-def duplicate_sku() -> HTTPException:
-    return HTTPException(
+def duplicate_sku() -> DomainError:
+    return DomainError(
         status_code=409,
-        detail={
-            "code": "duplicate_sku",
-            "message": "An inventory item already uses this SKU.",
-        },
+        code="duplicate_sku",
+        message="An inventory item already uses this SKU.",
     )
 
 
@@ -162,12 +158,10 @@ async def create_inventory_db(
             exc
         ):
             raise duplicate_sku() from exc
-        raise HTTPException(
+        raise DomainError(
             status_code=409,
-            detail={
-                "code": "constraint_violation",
-                "message": "Write conflicts with database constraints.",
-            },
+            code="constraint_violation",
+            message="Write conflicts with database constraints.",
         ) from exc
 
 
@@ -253,12 +247,10 @@ async def create_order_db(
             raise inventory_not_found()
         if item.stock < line.quantity:
             await session.rollback()
-            raise HTTPException(
+            raise DomainError(
                 status_code=409,
-                detail={
-                    "code": "insufficient_stock",
-                    "message": "Requested quantity is unavailable.",
-                },
+                code="insufficient_stock",
+                message="Requested quantity is unavailable.",
             )
 
     if owner_id is None:
@@ -298,12 +290,10 @@ async def create_order_db(
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(
+        raise DomainError(
             status_code=409,
-            detail={
-                "code": "constraint_violation",
-                "message": "Write conflicts with database constraints.",
-            },
+            code="constraint_violation",
+            message="Write conflicts with database constraints.",
         ) from exc
 
     loaded = await session.execute(
@@ -317,9 +307,10 @@ async def read_order_db(session: AsyncSession, order_id: int) -> Order:
         select(Order).where(Order.id == order_id).options(selectinload(Order.items))
     )
     if order is None:
-        raise HTTPException(
+        raise DomainError(
             status_code=404,
-            detail={"code": "order_not_found", "message": "Order was not found."},
+            code="order_not_found",
+            message="Order was not found.",
         )
     return order
 
@@ -337,9 +328,10 @@ async def change_order_status_db(
     )
     if order is None:
         await session.rollback()
-        raise HTTPException(
+        raise DomainError(
             status_code=404,
-            detail={"code": "order_not_found", "message": "Order was not found."},
+            code="order_not_found",
+            message="Order was not found.",
         )
 
     current = OrderStatus(order.status)
@@ -356,12 +348,10 @@ async def change_order_status_db(
         return order
     if (current, requested) not in allowed:
         await session.rollback()
-        raise HTTPException(
+        raise DomainError(
             status_code=409,
-            detail={
-                "code": "invalid_order_transition",
-                "message": "The requested order status transition is not allowed.",
-            },
+            code="invalid_order_transition",
+            message="The requested order status transition is not allowed.",
         )
 
     if requested == OrderStatus.CANCELLED:
@@ -389,11 +379,10 @@ async def change_order_status_db(
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(
+        raise DomainError(
             status_code=409,
-            detail={
-                "code": "constraint_violation",
-                "message": "Write conflicts with database constraints.",
-            },
+            code="constraint_violation",
+            message="Write conflicts with database constraints.",
         ) from exc
     return order
+from app.api.errors import DomainError
