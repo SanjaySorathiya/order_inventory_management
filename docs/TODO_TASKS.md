@@ -258,14 +258,17 @@ middleware/dependency/service abstraction guidance. Continue with T18.
 
 ### T18 - Day 18: Add post-commit notifications and study reliability
 
-- [ ] Schedule a lightweight, best-effort order notification with `BackgroundTasks` only after the checkout transaction commits.
-- [ ] Pass identifiers or immutable data into tasks; create a separate session if a task needs database access.
-- [ ] Verify that rolled-back checkouts schedule no success notification and task failure does not undo a committed order.
-- [ ] Reproduce or demonstrate diagnostic scenario 4: pending in-process tasks can be lost when the worker terminates.
-- [ ] Explain task frameworks/workers versus brokers, and document when durable delivery, retries, idempotency, or a transactional outbox would be required.
-- [ ] Document that the best-effort notification has no durability guarantee; keep stock/order correctness inside the committed workflow.
+- [x] Schedule a lightweight, best-effort order notification with `BackgroundTasks` only after the checkout transaction commits.
+- [x] Pass identifiers or immutable data into tasks; create a separate session if a task needs database access.
+- [x] Verify that rolled-back checkouts schedule no success notification and task failure does not undo a committed order.
+- [x] Reproduce or demonstrate diagnostic scenario 4: pending in-process tasks can be lost when the worker terminates.
+- [x] Explain task frameworks/workers versus brokers, and document when durable delivery, retries, idempotency, or a transactional outbox would be required.
+- [x] Document that the best-effort notification has no durability guarantee; keep stock/order correctness inside the committed workflow.
 
 **Deliverable:** A post-commit notification path and a clear explanation of its reliability limits.
+
+**T18 complete:** See [T18_D18.md](T18_D18.md) for the post-commit
+`BackgroundTasks` notification, failure isolation, and reliability limits.
 
 ### T19 - Day 19: Implement authorized real-time order tracking
 
