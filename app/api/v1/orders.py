@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Response, status
 
 from app.api.deps import (
     AdminUserDependency,
@@ -14,8 +14,10 @@ from app.schemas.inventory import MAX_INT64
 from app.schemas.orders import (
     OrderCreate,
     OrderRead,
+    OrderStatus,
     OrderStatusUpdate,
 )
+from app.services import notifications
 from app.services.persistence import (
     change_order_status_db,
     create_order_db,
@@ -43,8 +45,14 @@ async def create_order(
     response: Response,
     session: DatabaseSessionDependency,
     current_user: CurrentUserDependency,
+    background_tasks: BackgroundTasks,
 ) -> OrderRead:
     order = await create_order_db(session, body, owner_id=current_user.id)
+    background_tasks.add_task(
+        notifications.send_order_notification_safely,
+        order_id=order.id,
+        status=OrderStatus.PENDING.value,
+    )
     response.headers["Location"] = f"/api/v1/orders/{order.id}"
     return OrderRead.model_validate(order_detail(order))
 
