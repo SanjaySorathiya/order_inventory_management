@@ -1,14 +1,26 @@
-"""Order route registration and T14 transactional workflows."""
+"""Order route registration and T14/T19 transactional workflows."""
 
+import asyncio
+import json
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    HTTPException,
+    Path,
+    Request,
+    Response,
+    status,
+)
+from fastapi.responses import StreamingResponse
 
 from app.api.deps import (
     AdminUserDependency,
+    BearerCredentialsDependency,
     CurrentUserDependency,
     DatabaseSessionDependency,
-    SettingsDependency,
 )
 from app.schemas.inventory import MAX_INT64
 from app.schemas.orders import (
@@ -18,11 +30,18 @@ from app.schemas.orders import (
     OrderStatusUpdate,
 )
 from app.services import notifications
+from app.services.auth import decode_access_token
 from app.services.persistence import (
     change_order_status_db,
     create_order_db,
     order_detail,
     read_order_db,
+)
+from app.services.tracking import (
+    TERMINAL_ORDER_STATUSES,
+    OrderStatusBroadcaster,
+    OrderStatusEvent,
+    event_payload,
 )
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -89,48 +108,109 @@ async def read_order(
     },
 )
 async def change_order_status(
+    request: Request,
     order_id: OrderId,
     body: OrderStatusUpdate,
     session: DatabaseSessionDependency,
     _admin: AdminUserDependency,
 ) -> OrderRead:
+    previous = await read_order_db(session, order_id)
+    previous_version = previous.version
+    previous_status = previous.status
     order = await change_order_status_db(session, order_id, body)
+    if order.version != previous_version or order.status != previous_status:
+        event = OrderStatusEvent(
+            order_id=order.id,
+            status=order.status,
+            version=order.version,
+            updated_at=order.updated_at.isoformat(),
+        )
+        broadcaster: OrderStatusBroadcaster = (
+            request.app.state.order_status_broadcaster
+        )
+        broadcaster.publish(event)
     return OrderRead.model_validate(order_detail(order))
 
 
 @router.get(
     "/{order_id}/events",
-    status_code=501,
-    summary="Track order status (pending)",
-    description="Real-time order tracking arrives in T19. Currently returns 501.",
+    summary="Track order status",
+    description="Live Server-Sent Events stream for an authorized order.",
     responses={
-        501: {"description": "Real-time order tracking is not implemented until T19."}
+        403: {"description": "The caller does not own the order."},
+        404: {"description": "The order was not found."},
     },
 )
 async def track_order(
+    request: Request,
     order_id: OrderId,
     session: DatabaseSessionDependency,
     current_user: CurrentUserDependency,
-    settings: SettingsDependency,
-) -> None:
-    if settings.environment == "test":
-        raise HTTPException(
-            status_code=501,
-            detail={
-                "code": "orders_not_implemented",
-                "message": "Real-time order tracking arrives in T19.",
-            },
-        )
+    credentials: BearerCredentialsDependency,
+) -> StreamingResponse:
     order = await read_order_db(session, order_id)
     if current_user.role != "admin" and order.user_id != current_user.id:
         raise HTTPException(
             status_code=403,
             detail={"code": "forbidden", "message": "You cannot track another user's order."},
         )
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "code": "orders_not_implemented",
-            "message": "Real-time order tracking arrives in T19.",
+
+    broadcaster: OrderStatusBroadcaster = (
+        request.app.state.order_status_broadcaster
+    )
+    queue = broadcaster.subscribe(order_id)
+
+    snapshot = await read_order_db(session, order_id)
+    snapshot_event = OrderStatusEvent(
+        order_id=snapshot.id,
+        status=snapshot.status,
+        version=snapshot.version,
+        updated_at=snapshot.updated_at.isoformat(),
+    )
+    token_payload = decode_access_token(
+        request.app.state.settings,
+        credentials,
+    )
+    expires_at = datetime.fromtimestamp(token_payload["exp"], UTC)
+    await session.close()
+
+    async def event_stream():
+        try:
+            yield (
+                "event: order.snapshot\n"
+                f"data: {json.dumps({**event_payload(snapshot_event)}, separators=(',', ':'))}\n\n"
+            )
+
+            if snapshot_event.status in TERMINAL_ORDER_STATUSES:
+                return
+
+            last_version = snapshot_event.version
+            while True:
+                if datetime.now(UTC) >= expires_at:
+                    return
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15)
+                except TimeoutError:
+                    yield ": heartbeat\n\n"
+                    continue
+
+                if event.version <= last_version:
+                    continue
+                last_version = event.version
+                yield (
+                    "event: order.status_changed\n"
+                    f"data: {json.dumps({**event_payload(event)}, separators=(',', ':'))}\n\n"
+                )
+                if event.status in TERMINAL_ORDER_STATUSES:
+                    return
+        finally:
+            broadcaster.unsubscribe(order_id, queue)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
         },
     )
