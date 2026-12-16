@@ -272,13 +272,13 @@ middleware/dependency/service abstraction guidance. Continue with T18.
 
 ### T19 - Day 19: Implement authorized real-time order tracking
 
-- [ ] Choose WebSockets or SSE and document the choice, client authentication approach, and expected message format.
-- [ ] Implement an authenticated order-status feed with ownership/role checks.
-- [ ] Publish only committed order status transitions; avoid holding a request database session for the lifetime of a connection.
-- [ ] Handle disconnects, cancellation, cleanup, and relevant heartbeat/reconnect behavior.
-- [ ] Test status delivery, forbidden subscriptions, and disconnect cleanup.
-- [ ] Document whether events are live-only or replayable; explain how an in-memory broadcaster is limited across multiple workers.
-- [ ] Document the connection/authentication protocol and provide a runnable client example; retain SSE versus WebSocket trade-off knowledge whichever is selected.
+- [x] Choose WebSockets or SSE and document the choice, client authentication approach, and expected message format.
+- [x] Implement an authenticated order-status feed with ownership/role checks.
+- [x] Publish only committed order status transitions; avoid holding a request database session for the lifetime of a connection.
+- [x] Handle disconnects, cancellation, cleanup, and relevant heartbeat/reconnect behavior.
+- [x] Test status delivery, forbidden subscriptions, and disconnect cleanup.
+- [x] Document whether events are live-only or replayable; explain how an in-memory broadcaster is limited across multiple workers.
+- [x] Document the connection/authentication protocol and provide a runnable client example; retain SSE versus WebSocket trade-off knowledge whichever is selected.
 
 **Deliverable:** One functioning and documented real-time tracking mechanism.
 

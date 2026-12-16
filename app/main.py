@@ -27,6 +27,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import create_database_engine, create_sessionmaker
 from app.services.auth import DatabaseCredentialVerifier, StaticCredentialVerifier
 from app.services.inventory import InventoryStore
+from app.services.tracking import OrderStatusBroadcaster
 
 
 def ensure_jwt_keys(settings: Settings) -> None:
@@ -130,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = settings
     application.state.inventory_store = InventoryStore()
+    application.state.order_status_broadcaster = OrderStatusBroadcaster()
     if settings.environment == "test":
         application.state.credential_verifier = StaticCredentialVerifier()
     else:

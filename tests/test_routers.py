@@ -20,18 +20,6 @@ def client():
         yield client
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("get", "/api/v1/orders/1/events"),
-    ],
-)
-def test_future_workflows_explicitly_return_501(client, method, path):
-    response = client.request(method, path)
-    assert response.status_code == 501
-    assert "not_implemented" in response.json()["error"]["code"]
-
-
 @pytest.mark.parametrize("order_id", ["0", "-1", "abc", "1.5"])
 @pytest.mark.parametrize("suffix", ["", "/status", "/events"])
 def test_order_placeholder_still_validates_path(client, order_id, suffix):
