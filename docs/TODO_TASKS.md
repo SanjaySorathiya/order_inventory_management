@@ -284,13 +284,13 @@ middleware/dependency/service abstraction guidance. Continue with T18.
 
 ### T20 - Day 20: Complete integration tests and verify the API documentation
 
-- [ ] Consolidate async pytest fixtures using `httpx.AsyncClient` with `ASGITransport`, explicit lifespan handling, and compatible async test configuration.
-- [ ] Override database/external-service dependencies; isolate test data, clean up resources, and reset overrides.
-- [ ] Cover successful and rejected schemas, response filtering, login/RBAC, ownership, inventory behavior, order transitions, rollback, and notifications.
-- [ ] Run concurrent checkout tests against PostgreSQL; do not use SQLite results as proof of PostgreSQL locking correctness.
-- [ ] Cover lifecycle cleanup, dependency caching, middleware/error headers, upstream failures, and the chosen tracking protocol.
-- [ ] Review `/openapi.json`, `/docs`, and `/redoc` against the actual HTTP API, including bearer security, schemas, examples, and error codes.
-- [ ] Run the full suite from a clean test database and record reproducible commands and results.
+- [x] Consolidate async pytest fixtures using `httpx.AsyncClient` with `ASGITransport`, explicit lifespan handling, and compatible async test configuration.
+- [x] Override database/external-service dependencies; isolate test data, clean up resources, and reset overrides.
+- [x] Cover successful and rejected schemas, response filtering, login/RBAC, ownership, inventory behavior, order transitions, rollback, and notifications.
+- [ ] Run concurrent checkout tests against PostgreSQL; do not use SQLite results as proof of PostgreSQL locking correctness. (Deferred: no disposable `OIM_DATABASE_URL` was set; a live-gated test is included.)
+- [x] Cover lifecycle cleanup, dependency caching, middleware/error headers, upstream failures, and the chosen tracking protocol.
+- [x] Review `/openapi.json`, `/docs`, and `/redoc` against the actual HTTP API, including bearer security, schemas, examples, and error codes.
+- [x] Run the full suite from a clean test database and record reproducible commands and results.
 
 **Deliverable:** A repeatable, isolated test suite and documentation that matches implemented behavior.
 

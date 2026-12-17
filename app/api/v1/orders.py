@@ -137,6 +137,14 @@ async def change_order_status(
     summary="Track order status",
     description="Live Server-Sent Events stream for an authorized order.",
     responses={
+        200: {
+            "description": "A live text/event-stream containing snapshots and status changes.",
+            "content": {
+                "text/event-stream": {
+                    "schema": {"type": "string"},
+                }
+            },
+        },
         403: {"description": "The caller does not own the order."},
         404: {"description": "The order was not found."},
     },
