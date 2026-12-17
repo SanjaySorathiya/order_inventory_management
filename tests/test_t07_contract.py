@@ -22,7 +22,7 @@ EXPECTED_RESPONSES = {
     ("/api/v1/orders", "post"): {"201", "404", "409", "422"},
     ("/api/v1/orders/{order_id}", "get"): {"200", "404", "422"},
     ("/api/v1/orders/{order_id}/status", "patch"): {"200", "404", "409", "422"},
-    ("/api/v1/orders/{order_id}/events", "get"): {"501"},
+    ("/api/v1/orders/{order_id}/events", "get"): {"200", "403", "404", "422"},
     ("/api/v1/upstream", "get"): {"200", "502", "504"},
     ("/api/v1/dependencies/cache", "get"): {"200"},
     ("/api/v1/dependencies/lifecycle/success", "get"): {"200"},
